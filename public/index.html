@@ -316,7 +316,9 @@ function renderLifecycle(lc) {
 }
 fetch("/lifecycle.json").then(r => r.json()).then(lc => {
   const el = document.getElementById("registries");
-  const groups = [["hooks", lc.hooks], ["conditions", lc.conditions], ["actions", lc.actions],
+  const conds = (lc.conditionCatalog || []).map(c =>
+    `${c.id} [hooks: ${(c.applicableHooks || []).join(", ")}]`);
+  const groups = [["hooks", lc.hooks], ["conditions", conds.length ? conds : lc.conditions], ["actions", lc.actions],
     ["types", Object.keys(lc.types)], ["global bindings", lc.globalBindings]];
   const PAGE = 12, pages = {};
   const render = () => {
