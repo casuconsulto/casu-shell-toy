@@ -25,6 +25,9 @@ function seed(id) {
   const dir = path.join(SESSIONS, id);
   fs.cpSync(path.join(HERE, "seed"), dir, { recursive: true });
   fs.writeFileSync(path.join(dir, ".casu-state.json"), JSON.stringify({ doctor: "ok", tx: "open" }));
+  // pre-create history world-writable: shell appends as dynamic uid,
+  // server (different uid) reads it for the recording viewer.
+  fs.writeFileSync(path.join(dir, ".history.jsonl"), "");
   // sample git repo with history
   const repo = path.join(dir, "repo");
   try {
