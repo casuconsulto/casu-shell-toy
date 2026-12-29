@@ -1,0 +1,28 @@
+#!/usr/bin/env node
+// git wrapper in toy jail: real git, then lifecycle exec.post — a
+// successful push discharges an open feature tx (seal-summary),
+// mirroring live casu-shell -> casu lifecycle exec-post.
+import fs from "node:fs";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+const args = process.argv.slice(2);
+const r = spawnSync("/usr/bin/git", args, { stdio: "inherit" });
+const isPush = args.includes("push");
+if (isPush && r.status === 0) {
+  const HOME = process.env.HOME || ".";
+  const file = path.join(HOME, ".casu-toy.json");
+  let st; try { st = JSON.parse(fs.readFileSync(file, "utf8")); } catch { st = { txs: [], firings: [] }; }
+  const tx = st.txs.filter((t) => t.state === "open" && t.type === "feature").at(-1);
+  st.firings = st.firings || [];
+  st.firings.push({ hook: "exec.post", binding: "feature.push-discharges", action: "seal-summary",
+    outcome: tx ? "ran" : "inapplicable", at: new Date().toISOString() });
+  if (tx) {
+    tx.state = "sealed"; tx.closed = new Date().toISOString();
+    tx.seal = { dischargedBy: "git push", turns: tx.turns?.length || 0 };
+    st.firings.push({ hook: "tx.sealed", binding: "global.sealed-rag", action: "rag-reindex", outcome: "queued", at: new Date().toISOString() });
+    console.log(`casu lifecycle: exec.post feature.push-discharges discharged ${tx.id}`);
+    console.log(`seal-summary: tx=${tx.id} type=feature turns=${tx.seal.turns} dischargedBy=git push`);
+  }
+  fs.writeFileSync(file, JSON.stringify(st, null, 1));
+}
+process.exit(r.status ?? 1);

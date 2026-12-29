@@ -37,11 +37,15 @@ function seed(id) {
     execFileSync("git", ["commit", "-qm", "seed repo"], { cwd: repo, env });
     fs.appendFileSync(path.join(repo, "main.txt"), "second line\n");
     execFileSync("git", ["commit", "-qam", "second line"], { cwd: repo, env });
+    // bare remote so git push succeeds and discharges a feature tx
+    execFileSync("git", ["init", "-q", "--bare", path.join(dir, "remote.git")], { env });
+    execFileSync("git", ["remote", "add", "origin", path.join(dir, "remote.git")], { cwd: repo, env });
+    execFileSync("git", ["push", "-q", "-u", "origin", "main"], { cwd: repo, env });
   } catch {}
   // dynamic uid in the jail must write its home
   const walk = (p) => {
     const st = fs.statSync(p);
-    fs.chmodSync(p, st.isDirectory() ? 0o777 : 0o666);
+    fs.chmodSync(p, st.isDirectory() || p.includes("/bin/") ? 0o777 : 0o666);
     if (st.isDirectory()) for (const e of fs.readdirSync(p)) walk(path.join(p, e));
   };
   walk(dir);
@@ -80,7 +84,7 @@ function localHandle(obj) {
     const dir = path.join(SESSIONS, obj.session);
     s.local = spawn(SHELL_BIN, ["-i"], {
       cwd: dir,
-      env: { HOME: dir, USER: "guest", PATH: process.env.PATH, SHELL: SHELL_BIN, TERM: "xterm-256color",
+      env: { HOME: dir, USER: "guest", PATH: path.join(dir, "bin") + ":" + process.env.PATH, SHELL: SHELL_BIN, TERM: "xterm-256color",
         CASU_SHELL_STATE_FILE: path.join(dir, ".casu-state.json"),
         CASU_SHELL_CONVENTIONS_FILE: path.join(dir, "conventions.json"),
         CASU_SHELL_DOGFOOD: path.join(dir, "DOGFOOD.md"),
@@ -140,6 +144,11 @@ const server = http.createServer((req, res) => {
     catch { res.writeHead(404); return res.end("no token"); }
   }
   if (url.pathname === "/healthz") return json(200, { ok: true, sessions: sessions.size });
+  if (url.pathname === "/lifecycle.json") {
+    try { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-cache" });
+      return res.end(fs.readFileSync(path.join(HERE, "public", "lifecycle.json"))); }
+    catch { return json(404, { error: "lifecycle registries not deployed" }); }
+  }
   if (url.pathname === "/transitions.json") {
     try {
       res.writeHead(200, { "content-type": "application/json", "cache-control": "no-cache" });
@@ -180,7 +189,19 @@ const server = http.createServer((req, res) => {
         .slice(-50).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
     } catch {}
     try { state = JSON.parse(fs.readFileSync(path.join(dir, ".casu-state.json"), "utf8")); } catch {}
-    return json(200, { ok: true, state, records });
+    let lifecycle = null;
+    try {
+      const toy = JSON.parse(fs.readFileSync(path.join(dir, ".casu-toy.json"), "utf8"));
+      const repo = path.join(dir, "repo");
+      const g = (a) => { try { return execFileSync("git", a, { cwd: repo, encoding: "utf8" }).trim(); } catch { return "?"; } };
+      let tests = false;
+      try { execFileSync("/bin/sh", ["test.sh"], { cwd: repo }); tests = true; } catch {}
+      lifecycle = { txs: toy.txs || [], firings: (toy.firings || []).slice(-20), orient: toy.orient || null,
+        conditions: { "git.clean": g(["status", "--porcelain"]) === "",
+          "git.pushed": g(["rev-list", "--count", "@{u}..HEAD"]) === "0",
+          "tests.green": tests, "doctor.ok": state?.doctor === "ok", "orient.receipt": !!toy.orient } };
+    } catch {}
+    return json(200, { ok: true, state, records, lifecycle });
   }
   if (url.pathname === "/api/session" && req.method === "POST") {
     const ip = req.headers["x-forwarded-for"]?.split(",")[0] || req.socket.remoteAddress || "?";

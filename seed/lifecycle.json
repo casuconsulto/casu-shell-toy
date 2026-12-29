@@ -1,0 +1,76 @@
+{
+  "hooks": [
+    "tx.open",
+    "tx.turn",
+    "tx.action",
+    "tx.close-requested",
+    "tx.sealed",
+    "tx.abort",
+    "tx.stale",
+    "exec.pre",
+    "exec.post"
+  ],
+  "conditions": [
+    "git.clean",
+    "git.pushed",
+    "tests.green",
+    "endpoint.token",
+    "oz.eyeball",
+    "orient.receipt",
+    "doctor.ok"
+  ],
+  "actions": [
+    "surface-conventions",
+    "record",
+    "refuse",
+    "seal-summary",
+    "rag-reindex",
+    "kb-gap",
+    "friction-review",
+    "propose-abort"
+  ],
+  "types": {
+    "feature": {
+      "defaults": {
+        "conditions": [
+          "tests.green"
+        ]
+      },
+      "bindings": [
+        "feature.push-discharges",
+        "feature.close-tests"
+      ]
+    },
+    "deploy": {
+      "defaults": {
+        "conditions": [
+          "doctor.ok",
+          "orient.receipt"
+        ]
+      },
+      "bindings": [
+        "deploy.preflight"
+      ]
+    },
+    "destructive": {
+      "defaults": {
+        "conditions": [
+          "doctor.ok"
+        ]
+      },
+      "bindings": [
+        "destructive.verify"
+      ]
+    }
+  },
+  "globalBindings": [
+    "global.orient-receipt",
+    "global.doctor-ok",
+    "global.open-conventions",
+    "global.exec-record",
+    "global.sealed-rag",
+    "global.sealed-kb-gap",
+    "global.sealed-friction",
+    "global.stale-propose"
+  ]
+}

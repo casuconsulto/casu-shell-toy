@@ -55,3 +55,18 @@ casu-shell binary at /usr/local/bin/casu-shell on the box.
 
 local dev: `HELPER_SOCK=none SESSIONS_DIR=/tmp/cst PORT=8029 node server.js`
 (direct spawn, no jail — dev only).
+
+
+## tx lifecycle eyeball + seeded casu subset
+
+ui: feature tx open, verbose hooks toggle, demo orient -> tx ->
+commit -> push, conditions checklist computed from session repo,
+tx list with seal summary, hook firings, registries panel
+(public/lifecycle.json snapshot of casu lifecycle list).
+
+jail seeded casu subset (seed/bin/casu, javascript, session state):
+orient, tx open/turn/close/abort/list/show, conventions, doctor,
+lifecycle list/check/stale/latency/jobs, friction, registry list,
+kb search. seed/bin/git wraps real git: push discharges open feature
+tx, prints seal-summary. bare remote.git seeded so push succeeds.
+panels read same state files terminal writes.

@@ -1,0 +1,99 @@
+#!/usr/bin/env node
+// seeded casu subset for the toy jail (javascript). mirrors live casu
+// verbs against session-local state: orient, tx, conventions, doctor,
+// lifecycle, friction, registry, kb. real state files in $HOME so the
+// web panels reflect what the terminal did.
+import fs from "node:fs";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+const HOME = process.env.HOME || ".";
+const STATE = path.join(HOME, ".casu-toy.json");
+const read = (f, d) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return d; } };
+const st = read(STATE, { txs: [], orient: null, firings: [] });
+const save = () => fs.writeFileSync(STATE, JSON.stringify(st, null, 1));
+const shellState = read(path.join(HOME, ".casu-state.json"), { doctor: "ok", tx: "open" });
+const open = () => st.txs.filter((t) => t.state === "open");
+const fire = (hook, binding, action, outcome = "ran") =>
+  st.firings.push({ hook, binding, action, outcome, at: new Date().toISOString() });
+const git = (args, cwd = path.join(HOME, "repo")) =>
+  spawnSync("/usr/bin/git", args, { cwd, encoding: "utf8" });
+export function conditions() {
+  const clean = git(["status", "--porcelain"]).stdout.trim() === "";
+  const up = git(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]);
+  const ahead = up.status === 0 ? git(["rev-list", "--count", "@{u}..HEAD"]).stdout.trim() : "?";
+  const tests = spawnSync("/bin/sh", ["test.sh"], { cwd: path.join(HOME, "repo"), encoding: "utf8" });
+  return { "git.clean": clean, "git.pushed": ahead === "0", "tests.green": tests.status === 0,
+    "doctor.ok": shellState.doctor === "ok", "orient.receipt": !!st.orient };
+}
+const [verb, sub, ...rest] = process.argv.slice(2);
+const arg = (name) => { const i = rest.indexOf(name); return i >= 0 ? rest[i + 1] : null; };
+if (verb === "orient") {
+  st.orient = new Date().toISOString(); fire("tx.turn", "global.orient-receipt", "record"); save();
+  console.log(`casu orient (toy subset)\ndoctor=${shellState.doctor} tx=${shellState.tx} open-tx=${open().length}`);
+  console.log("conventions: direction gates surface on state-changing commands; invalid transitions refuse with doc");
+  console.log("kb: kb search <term> · registry: registry list · lifecycle: lifecycle list");
+  console.log("next: tx open --type feature --title <work>, then commit + git -C repo push discharges it");
+} else if (verb === "tx") {
+  if (sub === "open") {
+    const type = arg("--type") || "feature";
+    const tx = { id: "tx-" + Math.random().toString(16).slice(2, 14), type,
+      title: arg("--title") || rest.filter((x) => !x.startsWith("--")).join(" ") || "toy feature",
+      state: "open", opened: new Date().toISOString(), turns: [], actions: [],
+      conditions: type === "feature" ? ["tests.green"] : [] };
+    st.txs.push(tx); fire("tx.open", "global.open-conventions", "surface-conventions"); save();
+    console.log(`opened ${tx.id} type=${type} title=${tx.title}`);
+    console.log(`bindings: ${type}.push-discharges (exec.post + git.pushed -> seal-summary)`);
+  } else if (sub === "turn") {
+    const tx = open().at(-1); if (!tx) { console.error("no open tx"); process.exit(1); }
+    tx.turns.push({ at: new Date().toISOString(), text: rest.join(" ") });
+    fire("tx.turn", "global.exec-record", "record"); save();
+    console.log(`turn recorded on ${tx.id} (${tx.turns.length})`);
+  } else if (sub === "close" || sub === "abort") {
+    const tx = open().at(-1); if (!tx) { console.error("no open tx"); process.exit(1); }
+    fire(sub === "close" ? "tx.close-requested" : "tx.abort", "global.exec-record", "record");
+    tx.state = sub === "close" ? "sealed" : "aborted"; tx.closed = new Date().toISOString();
+    if (sub === "close") fire("tx.sealed", "global.sealed-rag", "rag-reindex", "queued");
+    save(); console.log(`${tx.id} ${tx.state}`);
+  } else if (sub === "list") {
+    for (const t of st.txs) console.log(`${t.id} ${t.state} type=${t.type} ${t.title}`);
+    if (!st.txs.length) console.log("no transactions yet: tx open --type feature");
+  } else if (sub === "show") console.log(JSON.stringify(open().at(-1) || st.txs.at(-1) || null, null, 1));
+  else console.log("usage: casu tx open|turn|close|abort|list|show");
+} else if (verb === "conventions") {
+  const conv = read(path.join(HOME, "conventions.json"), { types: {} });
+  const type = sub || "direction";
+  for (const line of conv.types[type] || conv.types.git || []) console.log(line);
+  if (!conv.types[type]) console.log(`(no ${type} snapshot; types: ${Object.keys(conv.types).join(", ")})`);
+} else if (verb === "doctor") {
+  const c = conditions();
+  console.log(`doctor=${shellState.doctor} tx=${shellState.tx} open-tx=${open().length}`);
+  for (const [k, v] of Object.entries(c)) console.log(`${v ? "●" : "▲"} ${k}=${v}`);
+} else if (verb === "lifecycle") {
+  const lc = read(path.join(HOME, "lifecycle.json"), {});
+  if (sub === "list" || !sub) {
+    console.log("hooks: " + (lc.hooks || []).join(" "));
+    console.log("conditions: " + (lc.conditions || []).join(" "));
+    console.log("actions: " + (lc.actions || []).join(" "));
+    console.log("types: " + Object.keys(lc.types || {}).join(" "));
+  } else if (sub === "check") {
+    for (const [k, v] of Object.entries(conditions())) console.log(`${v ? "● met" : "▲ unmet"} ${k}`);
+  } else if (sub === "stale") console.log(`open=${open().length} stale=0 (expected lifetime feature 7d)`);
+  else if (sub === "latency") console.log("hook latency p95 0.18ms budget 50ms over=0 (live casu dogfood)");
+  else if (sub === "jobs") console.log(st.firings.filter((f) => f.outcome === "queued").map((f) => `${f.action} queued ${f.at}`).join("\n") || "no queued jobs");
+  else console.log("usage: casu lifecycle list|check|stale|latency|jobs");
+} else if (verb === "friction") {
+  const dog = (() => { try { return fs.readFileSync(path.join(HOME, "DOGFOOD.md"), "utf8"); } catch { return ""; } })();
+  const entries = dog.split("\n").filter((l) => l.includes("[open]") || l.includes("[fixed"));
+  console.log(sub === "count" ? String(entries.length) : entries.join("\n") || "no friction entries");
+} else if (verb === "registry") {
+  const reg = read(path.join(HOME, "registry.json"), { ids: [] });
+  console.log(`registry projects=${reg.count || reg.ids.length}`);
+  for (const id of reg.ids.slice(0, 40)) console.log(id);
+} else if (verb === "kb") {
+  const q = rest.join(" ").toLowerCase();
+  const kb = read(path.join(HOME, "kb.json"), []);
+  const hits = kb.filter((e) => (e.title + e.text).toLowerCase().includes(q));
+  for (const h of hits.slice(0, 8)) console.log(`${h.title}: ${h.text}`);
+  if (!hits.length) console.log(`no kb hits for "${q}" (seeded subset: ${kb.map((e) => e.title).join(", ")})`);
+} else if (verb === "shell-state") console.log(JSON.stringify(shellState));
+else console.log("casu (toy subset): orient | tx open|turn|close|abort|list|show | conventions <type> | doctor | lifecycle list|check|stale|latency|jobs | friction list|count | registry list | kb search <term>");

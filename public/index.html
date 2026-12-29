@@ -85,6 +85,21 @@
   </div>
   <p id="state-now" class="sys">state: …</p>
 
+  <h2>tx lifecycle (feature)</h2>
+  <p>hooks/conditions/actions registries; hooks silent, actions surface. open a feature tx, commit, push — push discharges it and seal-summary fires.</p>
+  <div class="seg">
+    <button type="button" id="tx-open">casu tx open --type feature</button>
+    <button type="button" id="verbose">verbose hooks: off</button>
+  </div>
+  <div class="seg">
+    <button type="button" id="demo-lifecycle">demo: orient → tx → commit → push</button>
+  </div>
+  <div id="conditions">conditions: …</div>
+  <div id="txs">no transactions yet</div>
+  <div id="firings"></div>
+  <h2>registries</h2>
+  <div id="registries">loading…</div>
+
   <h2>what surfaces, when</h2>
   <p>every command is classified (read/write/git-push/ssh/deploy/dns/rm). state-changing classes surface casu gate conventions in-terminal <em>before</em> execution, once per class, again after a state flip. then the transition table validates class × doctor × tx: invalid refuses, exit 126, doc named, command never runs. reads surface nothing.</p>
 
@@ -102,7 +117,7 @@ const input = document.getElementById("in");
 let ws = null, history = [], hIdx = -1, curBlock = null, curText = "";
 let session = null, state = { doctor: "ok", tx: "open" }, table = null;
 
-const CHIPS = ["ls", "ls | count", "ls | json", "cat data/people.json | json", "git -C repo status", "touch notes/new.md", "git -C repo push", "rm notes/todo.md", "friction count"];
+const CHIPS = ["casu orient", "casu tx open --type feature --title demo", "casu lifecycle check", "casu doctor", "casu kb search lifecycle", "casu registry list", "ls | count", "git -C repo status", "git -C repo push", "friction count"];
 const chipsEl = document.getElementById("chips");
 for (const c of CHIPS) {
   const b = document.createElement("button");
@@ -239,6 +254,7 @@ async function refreshRecords() {
   if (!r.ok) return;
   const m = await r.json();
   if (m.state) { state = { doctor: m.state.doctor, tx: m.state.tx }; renderState(); }
+  renderLifecycle(m.lifecycle);
   const el = document.getElementById("records");
   if (!m.records.length) { el.textContent = "none yet"; return; }
   el.replaceChildren(...m.records.slice().reverse().map(rec => {
@@ -257,6 +273,42 @@ async function refreshRecords() {
   }));
 }
 document.getElementById("rec-refresh").onclick = refreshRecords;
+let verbose = false;
+function renderLifecycle(lc) {
+  const cEl = document.getElementById("conditions"), tEl = document.getElementById("txs"), fEl = document.getElementById("firings");
+  if (!lc) { cEl.textContent = "conditions: run casu orient / casu tx open to start"; return; }
+  cEl.replaceChildren(...Object.entries(lc.conditions).map(([k, v]) => {
+    const d = document.createElement("div"); d.className = v ? "v-valid" : "v-refused";
+    d.textContent = `${v ? "● met" : "▲ unmet"} ${k}`; return d; }));
+  tEl.replaceChildren(...(lc.txs.length ? lc.txs.slice().reverse().map(t => {
+    const d = document.createElement("div"); d.className = "rec";
+    d.textContent = `${t.id} ${t.state} type=${t.type} ${t.title}` +
+      (t.seal ? ` — seal-summary dischargedBy=${t.seal.dischargedBy} turns=${t.seal.turns}` : "");
+    return d; }) : [Object.assign(document.createElement("div"), { textContent: "no transactions yet" })]));
+  fEl.replaceChildren(...lc.firings.slice().reverse().map(f => {
+    const d = document.createElement("div"); d.className = "meta";
+    d.textContent = `hook ${f.hook} · ${f.binding} → ${f.action} (${f.outcome})`; return d; }));
+}
+fetch("/lifecycle.json").then(r => r.json()).then(lc => {
+  const el = document.getElementById("registries");
+  el.replaceChildren(...[["hooks", lc.hooks], ["conditions", lc.conditions], ["actions", lc.actions],
+    ["types", Object.keys(lc.types)], ["global bindings", lc.globalBindings]].map(([k, v]) => {
+    const d = document.createElement("p"); d.textContent = `${k}: ${v.join(", ")}`; return d; }));
+}).catch(() => {});
+document.getElementById("tx-open").onclick = () => { input.value = "casu tx open --type feature --title eyeball"; run(); };
+document.getElementById("verbose").onclick = (e) => {
+  verbose = !verbose;
+  e.target.textContent = "verbose hooks: " + (verbose ? "on" : "off");
+  e.target.classList.toggle("on", verbose);
+  input.value = `export CASU_SHELL_VERBOSE=${verbose ? 1 : 0}`; run();
+};
+document.getElementById("demo-lifecycle").onclick = async () => {
+  const seq = ["casu orient", "casu tx open --type feature --title demo",
+    "echo feature work >> repo/main.txt",
+    "git -C repo commit -qam 'feature work'", "casu lifecycle check", "git -C repo push"];
+  for (const c of seq) { input.value = c; run(); await new Promise(r => setTimeout(r, 900)); }
+  refreshRecords();
+};
 fetch("/transitions.json").then(r => r.json()).then(t => { table = t; renderState(); }).catch(() => {});
 
 async function connect() {

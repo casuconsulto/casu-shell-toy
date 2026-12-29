@@ -49,7 +49,7 @@ function start(id, client) {
     "-p", "WorkingDirectory=/home/guest",
     "-E", "HOME=/home/guest",
     "-E", "USER=guest",
-    "-E", "PATH=/usr/local/bin:/usr/bin:/bin",
+    "-E", "PATH=/home/guest/bin:/usr/local/bin:/usr/bin:/bin",
     "-E", "SHELL=/usr/local/bin/casu-shell",
     "-E", "TERM=xterm-256color",
     "-E", "CASU_SHELL_STATE_FILE=/home/guest/.casu-state.json",
