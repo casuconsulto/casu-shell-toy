@@ -6,26 +6,44 @@
 <meta name="robots" content="noindex, nofollow">
 <title>casu-shell — toys</title>
 <style>
-  :root { color-scheme: dark; --bg:#0b0e11; --panel:#12161b; --ink:#d7e0e8; --dim:#8a97a3; --acc:#7ee787; --warn:#e3b341; --line:#232a31; }
+  :root { color-scheme: dark; --bg:#0b0e11; --panel:#12161b; --ink:#d7e0e8; --dim:#8a97a3; --acc:#7ee787; --warn:#e3b341; --bad:#ff7b72; --line:#232a31; }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
   header { padding:10px 14px; border-bottom:1px solid var(--line); display:flex; gap:10px; align-items:baseline; flex-wrap:wrap; }
   header h1 { font-size:16px; margin:0; font-weight:600; }
   header .sub { color:var(--dim); font-size:12px; }
-  header button, .chip { background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:5px 10px; font:inherit; font-size:13px; cursor:pointer; }
-  header button:active, .chip:active { border-color:var(--acc); }
+  button, .chip { background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:5px 10px; font:inherit; font-size:13px; cursor:pointer; }
+  button:active, .chip:active { border-color:var(--acc); }
+  button.on { color:var(--acc); border-color:var(--acc); }
+  button.danger.on { color:var(--bad); border-color:var(--bad); }
+  #layout { display:grid; grid-template-columns:minmax(0,1fr) 430px; }
+  @media (max-width:900px){ #layout{grid-template-columns:minmax(0,1fr);} }
+  #left { min-width:0; }
+  aside { border-left:1px solid var(--line); padding:10px 14px; overflow-y:auto; max-height:calc(100dvh - 52px); }
+  @media (max-width:900px){ aside{border-left:none; border-top:1px solid var(--line); max-height:none;} }
+  aside h2 { font-size:13px; margin:14px 0 6px; color:var(--dim); font-weight:600; }
+  aside h2:first-child { margin-top:0; }
+  aside p { font-size:12px; color:var(--dim); margin:4px 0 8px; }
+  .seg { display:flex; gap:6px; flex-wrap:wrap; margin:4px 0 8px; align-items:center; }
+  .seg .lab { color:var(--dim); font-size:12px; width:52px; }
   #chips { display:flex; gap:6px; flex-wrap:wrap; padding:8px 14px; border-bottom:1px solid var(--line); }
-  #term { padding:12px 14px; height:calc(100dvh - 210px); min-height:280px; overflow-y:auto; white-space:pre-wrap; word-break:break-word; }
+  #term { padding:12px 14px; height:calc(100dvh - 260px); min-height:260px; overflow-y:auto; white-space:pre-wrap; word-break:break-word; }
   .cmd { color:var(--acc); }
   .err { color:var(--warn); }
   .sys { color:var(--dim); }
   .block { margin:2px 0 10px; }
   .block .tools { display:flex; gap:6px; margin:4px 0; }
-  .block .tools button { background:none; border:1px solid var(--line); color:var(--dim); border-radius:5px; font:inherit; font-size:11px; padding:2px 8px; cursor:pointer; }
+  .block .tools button { background:none; color:var(--dim); font-size:11px; padding:2px 8px; }
   .block .tools button.on { color:var(--acc); border-color:var(--acc); }
-  table { border-collapse:collapse; margin:4px 0; font-size:13px; }
-  th, td { border:1px solid var(--line); padding:3px 8px; text-align:left; }
+  table { border-collapse:collapse; margin:4px 0; font-size:12px; }
+  th, td { border:1px solid var(--line); padding:3px 6px; text-align:left; }
   th { color:var(--dim); font-weight:600; }
+  td.ok { color:var(--acc); } td.no { color:var(--bad); }
+  td.cur, th.cur { background:#1a222b; outline:1px solid var(--acc); }
+  #records { font-size:12px; }
+  #records .rec { border-bottom:1px solid var(--line); padding:5px 0; word-break:break-word; }
+  #records .meta { color:var(--dim); }
+  .v-valid { color:var(--acc); } .v-refused { color:var(--bad); }
   #bar { display:flex; gap:8px; padding:10px 14px; border-top:1px solid var(--line); align-items:center; }
   #prompt { color:var(--acc); }
   #in { flex:1; background:var(--panel); border:1px solid var(--line); border-radius:6px; color:var(--ink); font:inherit; padding:10px; min-width:0; }
@@ -36,9 +54,11 @@
 <body>
 <header>
   <h1>casu-shell</h1>
-  <span class="sub">real binary, sandboxed session — structured pipelines, enumerated transitions, friction log</span>
+  <span class="sub">real binary, sandboxed session — structured pipelines, casu integration visible: state, conventions, transitions, recording</span>
   <button id="reset" type="button">new session</button>
 </header>
+<div id="layout">
+<div id="left">
 <div id="chips"></div>
 <main id="term" aria-live="polite"></main>
 <form id="bar">
@@ -46,13 +66,43 @@
   <input id="in" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ls | count" aria-label="command">
   <button class="chip" type="submit">run</button>
 </form>
-<footer id="limits">jail: rootdirectory + private network + dynamic uid, /usr read-only, home is yours alone. limits: 15m idle, 30m lifetime, 256mb, 1mb output. no network. state doctor=ok tx=open, so write/rm/git-push classes are valid transitions here; try <code>git -C repo status</code>.</footer>
+<footer>jail: rootdirectory + private network + dynamic uid, /usr read-only, home is yours alone. 15m idle, 30m lifetime, 256mb, no network.</footer>
+</div>
+<aside>
+  <h2>casu state (scenario)</h2>
+  <p>live shell reads this from <code>casu shell-state</code> (doctor red = unacknowledged error kinds, tx = open transaction). here it's seeded per session; flip it and the shell re-reads before your next command, announces the change, and re-surfaces conventions.</p>
+  <div class="seg"><span class="lab">doctor</span>
+    <button type="button" data-doctor="ok">● ok</button>
+    <button type="button" data-doctor="red" class="danger">▲ red</button>
+    <button type="button" data-doctor="unknown">■ unknown</button>
+  </div>
+  <div class="seg"><span class="lab">tx</span>
+    <button type="button" data-tx="open">open</button>
+    <button type="button" data-tx="closed">closed</button>
+  </div>
+  <div class="seg">
+    <button type="button" id="demo-refusal">refusal demo: doctor=red, then git push</button>
+  </div>
+  <p id="state-now" class="sys">state: …</p>
+
+  <h2>what surfaces, when</h2>
+  <p>every command is classified (read/write/git-push/ssh/deploy/dns/rm). state-changing classes surface casu gate conventions in-terminal <em>before</em> execution, once per class, again after a state flip. then the transition table validates class × doctor × tx: invalid refuses, exit 126, doc named, command never runs. reads surface nothing.</p>
+
+  <h2>transition table (casu transitions.json)</h2>
+  <div id="transitions">loading…</div>
+
+  <h2>command recording</h2>
+  <p>every command appended to session history: class, verdict, exit, output sha256, state at the time. <button type="button" id="rec-refresh">refresh</button></p>
+  <div id="records">none yet</div>
+</aside>
+</div>
 <script>
 const term = document.getElementById("term");
 const input = document.getElementById("in");
 let ws = null, history = [], hIdx = -1, curBlock = null, curText = "";
+let session = null, state = { doctor: "ok", tx: "open" }, table = null;
 
-const CHIPS = ["ls", "ls | count", "ls | json", "cat data/people.json | json", "git -C repo status", "git -C repo log --oneline", "friction count", "friction web terminal feels", "echo hello | count", "for i in 1 2 3; do echo $i; done"];
+const CHIPS = ["ls", "ls | count", "ls | json", "cat data/people.json | json", "git -C repo status", "touch notes/new.md", "git -C repo push", "rm notes/todo.md", "friction count"];
 const chipsEl = document.getElementById("chips");
 for (const c of CHIPS) {
   const b = document.createElement("button");
@@ -124,24 +174,109 @@ function renderTable(data) {
   return t;
 }
 
+// ---- casu panels ----
+function validTransition(cls, doctor, tx) {
+  if (!table || !table.classes[cls]) return false;
+  for (const tr of table.transitions)
+    if (tr.class === cls && (tr.doctor === "*" || tr.doctor === doctor) && (tr.tx === "*" || tr.tx === tx))
+      return tr.valid;
+  return table.default_valid;
+}
+function renderTransitions() {
+  const el = document.getElementById("transitions");
+  if (!table) { el.textContent = "unavailable"; return; }
+  const cols = [];
+  for (const d of ["ok", "red", "unknown"]) for (const tx of ["open", "closed"]) cols.push([d, tx]);
+  const t = document.createElement("table");
+  const head = t.insertRow();
+  for (const h of ["class", ...cols.map(([d, tx]) => d + "/" + tx), "doc"]) {
+    const th = document.createElement("th"); th.textContent = h;
+    if (h === state.doctor + "/" + state.tx) th.className = "cur";
+    head.appendChild(th);
+  }
+  for (const cls of Object.keys(table.classes).sort()) {
+    const tr = t.insertRow();
+    const name = tr.insertCell(); name.textContent = cls + (table.classes[cls].state_changing ? " *" : "");
+    for (const [d, tx] of cols) {
+      const td = tr.insertCell();
+      const ok = validTransition(cls, d, tx);
+      td.textContent = ok ? "● valid" : "▲ invalid";
+      td.className = (ok ? "ok" : "no") + (d === state.doctor && tx === state.tx ? " cur" : "");
+    }
+    const doc = tr.insertCell(); doc.textContent = table.classes[cls].doc;
+  }
+  el.replaceChildren(t);
+  const note = document.createElement("p");
+  note.textContent = "* state-changing: conventions surface before execution. highlighted column = current scenario state.";
+  el.appendChild(note);
+}
+function renderState() {
+  document.getElementById("state-now").textContent =
+    `state: doctor=${state.doctor} tx=${state.tx}` + (state.doctor === "red" ? " (red kinds: toy/doctor-red-demo)" : "");
+  for (const b of document.querySelectorAll("[data-doctor]")) b.classList.toggle("on", b.dataset.doctor === state.doctor);
+  for (const b of document.querySelectorAll("[data-tx]")) b.classList.toggle("on", b.dataset.tx === state.tx);
+  renderTransitions();
+}
+async function setState(doctor, tx) {
+  if (!session) return;
+  const r = await fetch("/api/session/state", { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ id: session.id, token: session.token, doctor, tx }) });
+  const m = await r.json();
+  if (!r.ok) { line("state flip failed: " + (m.error || r.status), "err"); return; }
+  state = { doctor: m.state.doctor, tx: m.state.tx };
+  renderState();
+  line(`scenario: doctor=${state.doctor} tx=${state.tx} — shell re-reads before next command`, "sys");
+}
+for (const b of document.querySelectorAll("[data-doctor]")) b.onclick = () => setState(b.dataset.doctor, state.tx);
+for (const b of document.querySelectorAll("[data-tx]")) b.onclick = () => setState(state.doctor, b.dataset.tx);
+document.getElementById("demo-refusal").onclick = async () => {
+  await setState("red", state.tx);
+  input.value = "git -C repo push"; run();
+};
+async function refreshRecords() {
+  if (!session) return;
+  const r = await fetch(`/api/session/records?id=${session.id}&token=${session.token}`);
+  if (!r.ok) return;
+  const m = await r.json();
+  if (m.state) { state = { doctor: m.state.doctor, tx: m.state.tx }; renderState(); }
+  const el = document.getElementById("records");
+  if (!m.records.length) { el.textContent = "none yet"; return; }
+  el.replaceChildren(...m.records.slice().reverse().map(rec => {
+    const d = document.createElement("div"); d.className = "rec";
+    const verdict = rec.verdict || (rec.refused ? "refused" : "valid");
+    d.innerHTML = "";
+    const top = document.createElement("div");
+    const v = document.createElement("span"); v.className = "v-" + verdict; v.textContent = verdict === "valid" ? "● valid" : "▲ refused";
+    top.append(v, document.createTextNode(` ${rec.class} · exit ${rec.exit} · ${rec.cmd || ""}`));
+    const meta = document.createElement("div"); meta.className = "meta";
+    meta.textContent = `${rec.ts || ""} doctor=${rec.doctor} tx=${rec.tx}` +
+      (rec.sha256 ? ` sha256=${rec.sha256.slice(0, 12)}… kind=${rec.kind}` : "") +
+      (rec.doc ? ` doc=${rec.doc}` : "") + (rec.refused ? ` — ${rec.refused}` : "");
+    d.append(top, meta);
+    return d;
+  }));
+}
+document.getElementById("rec-refresh").onclick = refreshRecords;
+fetch("/transitions.json").then(r => r.json()).then(t => { table = t; renderState(); }).catch(() => {});
+
 async function connect() {
   term.replaceChildren();
   line("starting sandboxed session…", "sys");
   const r = await fetch("/api/session", { method: "POST" });
   const s = await r.json();
   if (!r.ok) { line("error: " + (s.error || r.status), "err"); return; }
+  session = s; state = { doctor: "ok", tx: "open" }; renderState();
   ws = new WebSocket(`ws${location.protocol === "https:" ? "s" : ""}://${location.host}/ws?id=${s.id}&token=${s.token}`);
   ws.onmessage = (ev) => {
     const m = JSON.parse(ev.data);
-    if (m.type === "ready") line("session ready. home seeded: README.md, notes/, data/, scripts/, repo/ (git). try a chip or type.", "sys");
+    if (m.type === "ready") line("session ready. state doctor=ok tx=open. flip doctor to red (right) and try git -C repo push, or hit refusal demo.", "sys");
     else if (m.type === "output") {
       let data = m.data.replace(/\r/g, "");
       if (m.stream === "stderr") {
-        // prompt marks command completion
         const parts = data.split(/casu[#$] /);
         parts.forEach((p, i) => {
           if (p) line(p.replace(/\n$/, ""), "err");
-          if (i < parts.length - 1) finishBlock();
+          if (i < parts.length - 1) { finishBlock(); refreshRecords(); }
         });
       } else {
         if (!curBlock) newBlock();

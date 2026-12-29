@@ -79,6 +79,7 @@ function localHandle(obj) {
       cwd: dir,
       env: { HOME: dir, USER: "guest", PATH: process.env.PATH, SHELL: SHELL_BIN, TERM: "xterm-256color",
         CASU_SHELL_STATE_FILE: path.join(dir, ".casu-state.json"),
+        CASU_SHELL_CONVENTIONS_FILE: path.join(dir, "conventions.json"),
         CASU_SHELL_DOGFOOD: path.join(dir, "DOGFOOD.md"),
         CASU_SHELL_LOG: path.join(dir, ".history.jsonl") },
     });
@@ -136,6 +137,46 @@ const server = http.createServer((req, res) => {
     catch { res.writeHead(404); return res.end("no token"); }
   }
   if (url.pathname === "/healthz") return json(200, { ok: true, sessions: sessions.size });
+  if (url.pathname === "/transitions.json") {
+    res.writeHead(200, { "content-type": "application/json", "cache-control": "no-cache" });
+    return res.end(fs.readFileSync(path.join(HERE, "public", "transitions.json")));
+  }
+  // scenario controls: flip seeded casu state (doctor/tx) for one
+  // session. shell re-reads the state file before each line, clears
+  // surfaced conventions, announces the change in-terminal.
+  if (url.pathname === "/api/session/state" && req.method === "POST") {
+    let body = "";
+    req.on("data", (d) => { body += d; if (body.length > 4096) req.destroy(); });
+    req.on("end", () => {
+      let m; try { m = JSON.parse(body); } catch { return json(400, { error: "bad json" }); }
+      const s = sessions.get(m.id);
+      if (!s || s.token !== m.token) return json(403, { error: "bad session" });
+      if (!["ok", "red", "unknown"].includes(m.doctor) || !["open", "closed"].includes(m.tx))
+        return json(400, { error: "doctor ok|red|unknown, tx open|closed" });
+      const state = { doctor: m.doctor, tx: m.tx, doctor_red_kinds: m.doctor === "red" ? ["toy/doctor-red-demo"] : [] };
+      const file = path.join(SESSIONS, m.id, ".casu-state.json");
+      fs.writeFileSync(file, JSON.stringify(state));
+      fs.chmodSync(file, 0o666);
+      s.last = Date.now();
+      return json(200, { ok: true, state });
+    });
+    return;
+  }
+  // command recording viewer: tail of the session history jsonl the
+  // shell appends per command (class, verdict, exit, output hash).
+  if (url.pathname === "/api/session/records" && req.method === "GET") {
+    const id = url.searchParams.get("id") || "", token = url.searchParams.get("token") || "";
+    const s = sessions.get(id);
+    if (!s || s.token !== token) return json(403, { error: "bad session" });
+    const dir = path.join(SESSIONS, id);
+    let records = [], state = null;
+    try {
+      records = fs.readFileSync(path.join(dir, ".history.jsonl"), "utf8").trim().split("\n").filter(Boolean)
+        .slice(-50).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+    } catch {}
+    try { state = JSON.parse(fs.readFileSync(path.join(dir, ".casu-state.json"), "utf8")); } catch {}
+    return json(200, { ok: true, state, records });
+  }
   if (url.pathname === "/api/session" && req.method === "POST") {
     const ip = req.headers["x-forwarded-for"]?.split(",")[0] || req.socket.remoteAddress || "?";
     const now = Date.now();

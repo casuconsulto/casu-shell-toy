@@ -23,6 +23,29 @@ DOGFOOD.md. js extensions not loaded in toy (no bun in jail).
 bounds: 20 sessions, 10 creates/hour/ip, 15m idle, 1mb output cap,
 8k input frames. session dirs deleted on idle reap.
 
+## casu integration, visible
+
+oz couldn't see what casu surfaces, when, or how (2026-12-29), so the
+ui carries panels beside the terminal:
+
+- scenario controls: doctor ok/red/unknown, tx open/closed, per
+  session (`POST /api/session/state` writes the seeded state file;
+  shell re-reads before each line, announces the flip in-terminal,
+  clears surfaced conventions). live shell reads the same shape from
+  `casu shell-state`.
+- conventions: state-changing classes surface casu gate entries
+  in-terminal before execution, once per class, again after a state
+  flip. jail has no casu checkout, so `seed/conventions.json` is a
+  snapshot of `casu conventions <type> --minimal` gate lines
+  (2026-12-29); live shell queries the casu cli.
+- transition table panel: `public/transitions.json` mirrors casu
+  `transitions.json`; class × doctor/tx valid/invalid + doc, current
+  scenario column highlighted. refusal demo button sets doctor=red
+  and runs `git -C repo push`: conventions surface, then refusal
+  exit 126, doc named, command never runs.
+- recording viewer: `GET /api/session/records` tails the session
+  history jsonl — class, verdict, exit, output sha256, state.
+
 ## deploy
 
 driver service channel (deploy-budget registry `casu-shell-toy`)

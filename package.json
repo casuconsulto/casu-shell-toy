@@ -1,1 +1,1 @@
-{"name":"casu-shell-toy","private":true,"type":"module","description":"casu-shell toys web terminal (javascript, node/bun)","scripts":{"start":"node server.js","helper":"node helper.js","test":"node --test tests/"}}
+{"name": "casu-shell-toy", "private": true, "type": "module", "description": "casu-shell toys web terminal (javascript, node/bun)", "scripts": {"start": "node server.js", "helper": "node helper.js", "test": "node --test tests/smoke.test.js"}}

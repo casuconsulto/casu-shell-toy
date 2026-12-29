@@ -53,6 +53,7 @@ function start(id, client) {
     "-E", "SHELL=/usr/local/bin/casu-shell",
     "-E", "TERM=xterm-256color",
     "-E", "CASU_SHELL_STATE_FILE=/home/guest/.casu-state.json",
+    "-E", "CASU_SHELL_CONVENTIONS_FILE=/home/guest/conventions.json",
     "-E", "CASU_SHELL_DOGFOOD=/home/guest/DOGFOOD.md",
     "-E", "CASU_SHELL_LOG=/home/guest/.history.jsonl",
     "/usr/local/bin/casu-shell", "-i",
