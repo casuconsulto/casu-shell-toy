@@ -1,0 +1,3 @@
+- dogfood casu-shell
+- log friction in the moment
+- weekly review

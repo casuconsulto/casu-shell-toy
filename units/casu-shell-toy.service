@@ -1,0 +1,25 @@
+[Unit]
+Description=casu-shell toys web terminal
+After=network.target casu-shell-toy-helper.service
+Requires=casu-shell-toy-helper.service
+
+[Service]
+Type=simple
+User=casushelltoy
+Group=casushelltoy
+WorkingDirectory=/srv/casu-shell-toy
+Environment=PORT=8029
+Environment=SESSIONS_DIR=/var/lib/casu-shell-toy/sessions
+Environment=HELPER_SOCK=/run/casu-shell-toy/helper.sock
+ExecStart=/usr/bin/node /srv/casu-shell-toy/server.js
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/casu-shell-toy/sessions /run/casu-shell-toy
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target

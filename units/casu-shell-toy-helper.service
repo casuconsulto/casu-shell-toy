@@ -1,0 +1,22 @@
+[Unit]
+Description=casu-shell toys privileged session helper (systemd-run jail spawner)
+After=network.target
+
+[Service]
+Type=simple
+User=root
+Group=casushelltoy
+WorkingDirectory=/srv/casu-shell-toy
+Environment=SESSIONS_DIR=/var/lib/casu-shell-toy/sessions
+Environment=ROOTFS_DIR=/var/lib/casu-shell-toy/rootfs
+Environment=HELPER_SOCK=/run/casu-shell-toy/helper.sock
+Environment=SHELL_BIN=/usr/local/bin/casu-shell
+ExecStart=/usr/bin/node /srv/casu-shell-toy/helper.js
+Restart=on-failure
+RestartSec=2
+RuntimeDirectory=casu-shell-toy
+RuntimeDirectoryMode=0770
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target
