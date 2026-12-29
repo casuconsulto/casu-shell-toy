@@ -11,7 +11,7 @@ ln -sfn usr/lib64 /var/lib/casu-shell-toy/rootfs/lib64
 ln -sfn usr/sbin /var/lib/casu-shell-toy/rootfs/sbin
 mkdir -p /var/lib/casu-shell-toy/rootfs/usr/local/bin
 chown -R casushelltoy:casushelltoy /var/lib/casu-shell-toy/sessions
-chmod 755 /srv/casu-shell-toy
+chmod -R a+rX /srv/casu-shell-toy
 chmod 750 /var/lib/casu-shell-toy /var/lib/casu-shell-toy/sessions
 cp /srv/casu-shell-toy/units/casu-shell-toy.service /srv/casu-shell-toy/units/casu-shell-toy-helper.service /etc/systemd/system/
 systemctl daemon-reload
