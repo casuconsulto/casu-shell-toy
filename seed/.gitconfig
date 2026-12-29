@@ -1,0 +1,5 @@
+[safe]
+	directory = *
+[user]
+	name = guest
+	email = guest@toys
