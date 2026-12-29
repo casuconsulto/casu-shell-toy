@@ -36,3 +36,12 @@ test("lifecycle eyeball + seeded casu subset", () => {
   const git = fs.readFileSync(new URL("../seed/bin/git", import.meta.url), "utf8");
   assert.ok(git.includes("push-discharges") && git.includes("seal-summary"));
 });
+
+test("toy guidance + close warning", () => {
+  const casu = fs.readFileSync(new URL("../seed/bin/casu", import.meta.url), "utf8");
+  assert.ok(casu.includes("home is not a repo") && casu.includes("warning: closing with unmet conditions"));
+  const git = fs.readFileSync(new URL("../seed/bin/git", import.meta.url), "utf8");
+  assert.ok(git.includes("seeded repo is repo/"));
+  const readme = fs.readFileSync(new URL("../seed/README.md", import.meta.url), "utf8");
+  assert.ok(readme.includes("cd repo before git add/commit"));
+});

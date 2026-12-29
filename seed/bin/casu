@@ -32,7 +32,8 @@ if (verb === "orient") {
   console.log(`casu orient (toy subset)\ndoctor=${shellState.doctor} tx=${shellState.tx} open-tx=${open().length}`);
   console.log("conventions: direction gates surface on state-changing commands; invalid transitions refuse with doc");
   console.log("kb: kb search <term> · registry: registry list · lifecycle: lifecycle list");
-  console.log("next: tx open --type feature --title <work>, then commit + git -C repo push discharges it");
+  console.log("next: tx open --type feature --title <work>");
+  console.log("seeded git repo is repo/ (home is not a repo): cd repo before git add/commit, or git -C repo <cmd>; git -C repo push discharges it");
 } else if (verb === "tx") {
   if (sub === "open") {
     const type = arg("--type") || "feature";
@@ -43,6 +44,7 @@ if (verb === "orient") {
     st.txs.push(tx); fire("tx.open", "global.open-conventions", "surface-conventions"); save();
     console.log(`opened ${tx.id} type=${type} title=${tx.title}`);
     console.log(`bindings: ${type}.push-discharges (exec.post + git.pushed -> seal-summary)`);
+    console.log("work in seeded repo/: cd repo (home is not a git repo), commit there, git push discharges; closing early warns on unmet conditions");
   } else if (sub === "turn") {
     const tx = open().at(-1); if (!tx) { console.error("no open tx"); process.exit(1); }
     tx.turns.push({ at: new Date().toISOString(), text: rest.join(" ") });
@@ -51,6 +53,16 @@ if (verb === "orient") {
   } else if (sub === "close" || sub === "abort") {
     const tx = open().at(-1); if (!tx) { console.error("no open tx"); process.exit(1); }
     fire(sub === "close" ? "tx.close-requested" : "tx.abort", "global.exec-record", "record");
+    if (sub === "close") {
+      const c = conditions();
+      const wanted = [...new Set([...(tx.conditions || []), "git.clean", "git.pushed", "orient.receipt", "doctor.ok"])];
+      const unmet = wanted.filter((k) => !c[k]);
+      if (unmet.length) {
+        console.log(`warning: closing with unmet conditions: ${unmet.join(", ")}`);
+        console.log("remedy: cd repo, commit, git push (push discharges feature tx); casu lifecycle check shows state");
+        tx.unmetAtClose = unmet;
+      }
+    }
     tx.state = sub === "close" ? "sealed" : "aborted"; tx.closed = new Date().toISOString();
     if (sub === "close") fire("tx.sealed", "global.sealed-rag", "rag-reindex", "queued");
     save(); console.log(`${tx.id} ${tx.state}`);

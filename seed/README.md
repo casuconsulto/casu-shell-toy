@@ -2,7 +2,11 @@
 
 a seeded sandbox for trying casu-shell, the structured-object shell.
 
+seeded git repo is repo/; home itself is not a git repo.
+cd repo before git add/commit, or use git -C repo <cmd>.
+
 try:
+  casu orient
   ls
   ls | count
   ls | json
