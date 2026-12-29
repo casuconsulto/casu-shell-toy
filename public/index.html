@@ -49,6 +49,11 @@
   #in { flex:1; background:var(--panel); border:1px solid var(--line); border-radius:6px; color:var(--ink); font:inherit; padding:10px; min-width:0; }
   #in:focus { outline:1px solid var(--acc); }
   footer { padding:6px 14px 12px; color:var(--dim); font-size:12px; }
+  aside details { border:1px solid var(--line); border-radius:8px; padding:6px 10px; margin:8px 0; }
+  aside summary { cursor:pointer; font-size:13px; color:var(--dim); font-weight:600; padding:4px 0; }
+  .pager { display:flex; gap:8px; align-items:center; margin:8px 0; }
+  .pager .pos { color:var(--dim); font-size:12px; }
+  .pager button[disabled] { opacity:.4; cursor:default; }
 </style>
 </head>
 <body>
@@ -69,7 +74,7 @@
 <footer>jail: rootdirectory + private network + dynamic uid, /usr read-only, home is yours alone. 15m idle, 30m lifetime, 256mb, no network.</footer>
 </div>
 <aside>
-  <h2>casu state (scenario)</h2>
+  <details open><summary>casu state (scenario)</summary>
   <p>live shell reads this from <code>casu shell-state</code> (doctor red = unacknowledged error kinds, tx = open transaction). here it's seeded per session; flip it and the shell re-reads before your next command, announces the change, and re-surfaces conventions.</p>
   <div class="seg"><span class="lab">doctor</span>
     <button type="button" data-doctor="ok">● ok</button>
@@ -85,7 +90,8 @@
   </div>
   <p id="state-now" class="sys">state: …</p>
 
-  <h2>tx lifecycle (feature)</h2>
+  </details>
+  <details><summary>tx lifecycle (feature)</summary>
   <p>hooks/conditions/actions registries; hooks silent, actions surface. open a feature tx, commit, push — push discharges it and seal-summary fires.</p>
   <div class="seg">
     <button type="button" id="tx-open">casu tx open --type feature</button>
@@ -97,25 +103,31 @@
   <div id="conditions">conditions: …</div>
   <div id="txs">no transactions yet</div>
   <div id="firings"></div>
-  <h2>registries</h2>
+  </details>
+  <details><summary>registries</summary>
   <div id="registries">loading…</div>
 
-  <h2>what surfaces, when</h2>
+  </details>
+  <details><summary>what surfaces, when</summary>
   <p>every command is classified (read/write/git-push/ssh/deploy/dns/rm). state-changing classes surface casu gate conventions in-terminal <em>before</em> execution, once per class, again after a state flip. then the transition table validates class × doctor × tx: invalid refuses, exit 126, doc named, command never runs. reads surface nothing.</p>
 
-  <h2>transition table (casu transitions.json)</h2>
+  </details>
+  <details><summary>transition table (casu transitions.json)</summary>
   <div id="transitions">loading…</div>
 
-  <h2>command recording</h2>
+  </details>
+  <details><summary>command recording</summary>
   <p>every command appended to session history: class, verdict, exit, output sha256, state at the time. <button type="button" id="rec-refresh">refresh</button></p>
   <div id="records">none yet</div>
+  <div class="pager" id="rec-pager"></div>
+  </details>
 </aside>
 </div>
 <script>
 const term = document.getElementById("term");
 const input = document.getElementById("in");
 let ws = null, history = [], hIdx = -1, curBlock = null, curText = "";
-let session = null, state = { doctor: "ok", tx: "open" }, table = null;
+let session = null, state = { doctor: "ok", tx: "open" }, table = null, recPage = 0;
 
 const CHIPS = ["casu orient", "casu tx open --type feature --title demo", "casu lifecycle check", "casu doctor", "casu kb search lifecycle", "casu registry list", "ls | count", "git -C repo status", "git -C repo push", "friction count"];
 const chipsEl = document.getElementById("chips");
@@ -256,8 +268,21 @@ async function refreshRecords() {
   if (m.state) { state = { doctor: m.state.doctor, tx: m.state.tx }; renderState(); }
   renderLifecycle(m.lifecycle);
   const el = document.getElementById("records");
-  if (!m.records.length) { el.textContent = "none yet"; return; }
-  el.replaceChildren(...m.records.slice().reverse().map(rec => {
+  if (!m.records.length) { el.textContent = "none yet"; document.getElementById("rec-pager").replaceChildren(); return; }
+  const PAGE = 8, total = Math.ceil(m.records.length / PAGE);
+  recPage = Math.min(Math.max(recPage, 0), total - 1);
+  const pager = document.getElementById("rec-pager");
+  pager.replaceChildren();
+  if (total > 1) {
+    const prev = document.createElement("button"); prev.type = "button"; prev.textContent = "← prev"; prev.disabled = recPage === 0;
+    prev.onclick = () => { recPage--; refreshRecords(); };
+    const pos = document.createElement("span"); pos.className = "pos";
+    pos.textContent = `page ${recPage + 1} / ${total} · ${m.records.length} records`;
+    const next = document.createElement("button"); next.type = "button"; next.textContent = "next →"; next.disabled = recPage >= total - 1;
+    next.onclick = () => { recPage++; refreshRecords(); };
+    pager.append(prev, pos, next);
+  }
+  el.replaceChildren(...m.records.slice().reverse().slice(recPage * PAGE, (recPage + 1) * PAGE).map(rec => {
     const d = document.createElement("div"); d.className = "rec";
     const verdict = rec.verdict || (rec.refused ? "refused" : "valid");
     d.innerHTML = "";
@@ -291,9 +316,34 @@ function renderLifecycle(lc) {
 }
 fetch("/lifecycle.json").then(r => r.json()).then(lc => {
   const el = document.getElementById("registries");
-  el.replaceChildren(...[["hooks", lc.hooks], ["conditions", lc.conditions], ["actions", lc.actions],
-    ["types", Object.keys(lc.types)], ["global bindings", lc.globalBindings]].map(([k, v]) => {
-    const d = document.createElement("p"); d.textContent = `${k}: ${v.join(", ")}`; return d; }));
+  const groups = [["hooks", lc.hooks], ["conditions", lc.conditions], ["actions", lc.actions],
+    ["types", Object.keys(lc.types)], ["global bindings", lc.globalBindings]];
+  const PAGE = 12, pages = {};
+  const render = () => {
+    const openState = {};
+    el.querySelectorAll("details[data-reg]").forEach(d => openState[d.dataset.reg] = d.open);
+    el.replaceChildren(...groups.map(([k, v]) => {
+      const total = Math.max(1, Math.ceil(v.length / PAGE));
+      pages[k] = Math.min(Math.max(pages[k] || 0, 0), total - 1);
+      const d = document.createElement("details"); d.dataset.reg = k; d.open = !!openState[k];
+      const sum = document.createElement("summary"); sum.textContent = `${k} (${v.length})`;
+      const p = document.createElement("p");
+      p.textContent = v.slice(pages[k] * PAGE, (pages[k] + 1) * PAGE).join(", ");
+      d.append(sum, p);
+      if (total > 1) {
+        const pager = document.createElement("div"); pager.className = "pager";
+        const prev = document.createElement("button"); prev.type = "button"; prev.textContent = "← prev"; prev.disabled = pages[k] === 0;
+        prev.onclick = () => { pages[k]--; render(); };
+        const pos = document.createElement("span"); pos.className = "pos";
+        pos.textContent = `page ${pages[k] + 1} / ${total}`;
+        const next = document.createElement("button"); next.type = "button"; next.textContent = "next →"; next.disabled = pages[k] >= total - 1;
+        next.onclick = () => { pages[k]++; render(); };
+        pager.append(prev, pos, next); d.append(pager);
+      }
+      return d;
+    }));
+  };
+  render();
 }).catch(() => {});
 document.getElementById("tx-open").onclick = () => { input.value = "casu tx open --type feature --title eyeball"; run(); };
 document.getElementById("verbose").onclick = (e) => {
