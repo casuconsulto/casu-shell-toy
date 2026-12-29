@@ -138,8 +138,10 @@ const server = http.createServer((req, res) => {
   }
   if (url.pathname === "/healthz") return json(200, { ok: true, sessions: sessions.size });
   if (url.pathname === "/transitions.json") {
-    res.writeHead(200, { "content-type": "application/json", "cache-control": "no-cache" });
-    return res.end(fs.readFileSync(path.join(HERE, "public", "transitions.json")));
+    try {
+      res.writeHead(200, { "content-type": "application/json", "cache-control": "no-cache" });
+      return res.end(fs.readFileSync(path.join(HERE, "public", "transitions.json")));
+    } catch { return json(404, { error: "transitions table not deployed" }); }
   }
   // scenario controls: flip seeded casu state (doctor/tx) for one
   // session. shell re-reads the state file before each line, clears
