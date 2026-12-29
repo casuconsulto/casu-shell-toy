@@ -145,8 +145,7 @@ const server = http.createServer((req, res) => {
     list.push(now); createsByIp.set(ip, list);
     const id = crypto.randomBytes(16).toString("hex");
     const token = crypto.randomBytes(16).toString("hex");
-    fs.mkdirSync(SESSIONS, { recursive: true });
-    seed(id);
+    try { seed(id); } catch (e) { return json(500, { error: "seed failed: " + e.message }); }
     sessions.set(id, { token, ws: null, last: now });
     return json(200, { id, token, limits: { idleMinutes: 15, lifetimeMinutes: 30, outputCapMb: 1, memoryMb: 256 } });
   }
