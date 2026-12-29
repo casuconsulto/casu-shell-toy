@@ -42,7 +42,7 @@
 <div id="chips"></div>
 <main id="term" aria-live="polite"></main>
 <form id="bar">
-  <span id="prompt">casu#</span>
+  <span id="prompt">casu$</span>
   <input id="in" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ls | count" aria-label="command">
   <button class="chip" type="submit">run</button>
 </form>
@@ -138,7 +138,7 @@ async function connect() {
       let data = m.data.replace(/\r/g, "");
       if (m.stream === "stderr") {
         // prompt marks command completion
-        const parts = data.split("casu# ");
+        const parts = data.split(/casu[#$] /);
         parts.forEach((p, i) => {
           if (p) line(p.replace(/\n$/, ""), "err");
           if (i < parts.length - 1) finishBlock();
@@ -160,7 +160,7 @@ function run() {
   const cmd = input.value.trim();
   if (!cmd || !ws || ws.readyState !== 1) return;
   finishBlock();
-  line("casu# " + cmd, "cmd");
+  line("casu$ " + cmd, "cmd");
   history.push(cmd); hIdx = history.length;
   ws.send(JSON.stringify({ type: "input", data: cmd + "\n" }));
   input.value = "";
