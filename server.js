@@ -41,6 +41,8 @@ function seed(id) {
     execFileSync("git", ["init", "-q", "--bare", path.join(dir, "remote.git")], { env });
     execFileSync("git", ["remote", "add", "origin", path.join(dir, "remote.git")], { cwd: repo, env });
     execFileSync("git", ["push", "-q", "-u", "origin", "main"], { cwd: repo, env });
+    // jail home is /home/guest, host path would not resolve inside
+    execFileSync("git", ["remote", "set-url", "origin", "../remote.git"], { cwd: repo, env });
   } catch {}
   // dynamic uid in the jail must write its home
   const walk = (p) => {
