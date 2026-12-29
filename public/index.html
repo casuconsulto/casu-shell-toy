@@ -109,10 +109,10 @@
 
   </details>
   <details><summary>what surfaces, when</summary>
-  <p>every command is classified (read/write/git-push/ssh/deploy/dns/rm). state-changing classes surface casu gate conventions in-terminal <em>before</em> execution, once per class, again after a state flip. then the transition table validates class × doctor × tx: invalid refuses, exit 126, doc named, command never runs. reads surface nothing.</p>
+  <p>every command is classified (read/write/git-push/ssh/deploy/dns/rm). state-changing classes surface casu gate conventions in-terminal <em>before</em> execution, once per class, again after a state flip. then exec.pre transition bindings (hook × conditions × refuse/allow) validate class × doctor × tx; the table is their generated view: invalid refuses, exit 126, doc named, command never runs. reads surface nothing.</p>
 
   </details>
-  <details><summary>transition table (casu transitions.json)</summary>
+  <details><summary>transition bindings (generated table, casu transitions.json)</summary>
   <div id="transitions">loading…</div>
 
   </details>
@@ -319,7 +319,7 @@ fetch("/lifecycle.json").then(r => r.json()).then(lc => {
   const conds = (lc.conditionCatalog || []).map(c =>
     `${c.id} [hooks: ${(c.applicableHooks || []).join(", ")}]`);
   const groups = [["hooks", lc.hooks], ["conditions", conds.length ? conds : lc.conditions], ["actions", lc.actions],
-    ["types", Object.keys(lc.types)], ["global bindings", lc.globalBindings]];
+    ["types", Object.keys(lc.types)], ["global bindings", lc.globalBindings], ["transition bindings", lc.transitionBindings || []]];
   const PAGE = 12, pages = {};
   const render = () => {
     const openState = {};
