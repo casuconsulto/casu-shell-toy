@@ -49,7 +49,8 @@
     "notify",
     "repair",
     "inject-stdout",
-    "action.javascript"
+    "action.javascript",
+    "git.auto-commit"
   ],
   "conditionCatalog": [
     {
@@ -118,7 +119,9 @@
       "namespace": "core",
       "cost": "shell-cheap",
       "reads": [
-        "orientReceipt"
+        "orientReceipt",
+        "sessionId",
+        "session"
       ],
       "params": [],
       "comparison": false,
@@ -472,6 +475,14 @@
       "surfaces": true,
       "repair": false,
       "fallback": true
+    },
+    {
+      "id": "git.auto-commit",
+      "namespace": "git",
+      "cost": "daemon-async",
+      "surfaces": true,
+      "repair": false,
+      "fallback": false
     }
   ],
   "effects": [
@@ -490,6 +501,8 @@
       },
       "bindings": [
         "feature.push-discharges",
+        "feature.close-auto-commit",
+        "feature.close-clean",
         "feature.close-tests"
       ]
     },
@@ -518,6 +531,7 @@
   "globalBindings": [
     "global.orient-receipt",
     "global.doctor-ok",
+    "global.destructive-verify",
     "global.open-conventions",
     "global.orient-inject",
     "global.conventions-surface",

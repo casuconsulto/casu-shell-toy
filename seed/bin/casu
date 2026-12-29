@@ -43,7 +43,7 @@ if (verb === "orient") {
       conditions: type === "feature" ? ["tests.green"] : [] };
     st.txs.push(tx); fire("tx.open", "global.open-conventions", "surface-conventions"); save();
     console.log(`opened ${tx.id} type=${type} title=${tx.title}`);
-    console.log(`bindings: ${type}.push-discharges (exec.post + git.pushed -> seal-summary)`);
+    console.log(`bindings: ${type}.push-discharges (exec.post + git.pushed -> seal-summary), ${type}.close-auto-commit (tx.close-requested -> git.auto-commit)`);
     console.log("work in seeded repo/: cd repo (home is not a git repo), commit there, git push discharges; closing early warns on unmet conditions");
   } else if (sub === "turn") {
     const tx = open().at(-1); if (!tx) { console.error("no open tx"); process.exit(1); }
@@ -53,6 +53,23 @@ if (verb === "orient") {
   } else if (sub === "close" || sub === "abort") {
     const tx = open().at(-1); if (!tx) { console.error("no open tx"); process.exit(1); }
     fire(sub === "close" ? "tx.close-requested" : "tx.abort", "global.exec-record", "record");
+    if (sub === "close" && tx.type === "feature") {
+      // git.auto-commit: tracked+pending in repo scope, title message.
+      // dynamic: repo may have been init'd mid-session; check fresh.
+      const top = git(["rev-parse", "--show-toplevel"]);
+      if (top.status === 0) {
+        git(["add", "-A"]);
+        const staged = git(["diff", "--cached", "--name-only"]).stdout.split("\n").filter(Boolean);
+        if (staged.length) {
+          const c = git(["commit", "-m", tx.title, "-m", `tx: ${tx.id}\nfiles: ${staged.join(", ")}`]);
+          fire("tx.close-requested", "feature.close-auto-commit", "git.auto-commit");
+          console.log(c.status === 0
+            ? `git.auto-commit: committed ${staged.join(", ")} (${git(["rev-parse", "--short", "HEAD"]).stdout.trim()})`
+            : `git.auto-commit failed: ${(c.stderr || c.stdout).slice(0, 200)}`);
+          tx.autoCommit = { files: staged, clean: git(["status", "--porcelain"]).stdout.trim() === "" };
+        } else console.log("git.auto-commit: clean, nothing pending");
+      }
+    }
     if (sub === "close") {
       const c = conditions();
       const wanted = [...new Set([...(tx.conditions || []), "git.clean", "git.pushed", "orient.receipt", "doctor.ok"])];
